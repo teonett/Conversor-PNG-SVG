@@ -5,6 +5,7 @@ from threading import Thread
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
+from .profiles import preset_names, profile_names, resolve_conversion_options
 from .service import run_conversion
 
 
@@ -16,6 +17,8 @@ class App:
         self.events = Queue()
         self.folder = tk.StringVar()
         self.quality = tk.StringVar(value="alta")
+        self.profile = tk.StringVar(value="limpo")
+        self.preset = tk.StringVar(value="")
         self.colors = tk.StringVar(value="8")
         self.overwrite = tk.BooleanVar(value=False)
         root.title("PNG para SVG — Conversor local")
@@ -46,6 +49,14 @@ class App:
         ttk.Label(options, text="Máximo de cores").grid(row=0, column=1, sticky="w", padx=20)
         self.spin = ttk.Spinbox(options, from_=1, to=32, textvariable=self.colors, width=8)
         self.spin.grid(row=1, column=1, sticky="w", padx=20)
+        ttk.Label(options, text="Perfil de fidelidade").grid(row=0, column=2, sticky="w")
+        self.profile_combo = ttk.Combobox(options, textvariable=self.profile,
+                                          values=profile_names(), state="readonly", width=16)
+        self.profile_combo.grid(row=1, column=2, sticky="w", pady=4)
+        ttk.Label(options, text="Preset").grid(row=0, column=3, sticky="w", padx=(20, 0))
+        self.preset_combo = ttk.Combobox(options, textvariable=self.preset,
+                                         values=("", *preset_names()), state="readonly", width=16)
+        self.preset_combo.grid(row=1, column=3, sticky="w", padx=(20, 0), pady=4)
         self.check = ttk.Checkbutton(frame, text="Sobrescrever SVGs existentes após validar a nova saída", variable=self.overwrite)
         self.check.pack(anchor="w", pady=10)
         self.start = ttk.Button(frame, text="Converter arquivos", command=self.convert)
@@ -78,6 +89,8 @@ class App:
         for control in [self.choose, self.entry, self.browse, self.spin, self.check, self.start]:
             control.configure(state="disabled" if busy else "normal")
         self.combo.configure(state="disabled" if busy else "readonly")
+        self.profile_combo.configure(state="disabled" if busy else "readonly")
+        self.preset_combo.configure(state="disabled" if busy else "readonly")
 
     def convert(self):
         if not self.files:
@@ -91,18 +104,27 @@ class App:
             messagebox.showerror("Cores inválidas", "Informe de 1 a 32 cores.")
             return
         folder = Path(self.folder.get()).expanduser().resolve() if self.folder.get().strip() else None
-        settings = (list(self.files), folder, self.quality.get(), colors, self.overwrite.get())
+        settings = (
+            list(self.files),
+            folder,
+            self.quality.get(),
+            colors,
+            self.overwrite.get(),
+            self.profile.get(),
+            self.preset.get() or None,
+        )
         self.progress.configure(value=0, maximum=len(self.files))
         self.set_busy(True)
         self.status.configure(text="Convertendo…")
         Thread(target=self.process, args=settings, daemon=True).start()
 
-    def process(self, files, folder, quality, colors, overwrite):
+    def process(self, files, folder, quality, colors, overwrite, profile, preset=None):
         failures = 0
+        quality, colors, profile = resolve_conversion_options(quality, colors, profile, preset)
         for index, source in enumerate(files, 1):
             output = (folder or source.parent) / (source.stem + ".svg")
             try:
-                result = run_conversion(source, output, quality, colors, overwrite)
+                result = run_conversion(source, output, quality, colors, overwrite, profile=profile)
                 text = f"OK: {output}\n    {result['paths']} formas; {result['colors']} cores; {result['bytes']:,} bytes."
             except Exception as error:
                 failures += 1

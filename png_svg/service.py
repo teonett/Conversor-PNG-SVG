@@ -10,10 +10,12 @@ class ConversionError(Exception):
     """Erro de entrada, dependência, processo ou saída."""
 
 
-def run_conversion(source, output, quality="alta", colors=8, overwrite=False, timeout=240):
+def run_conversion(source, output, quality="alta", colors=8, overwrite=False, timeout=240,
+                   profile="limpo", color_report=True):
     request = {"input_path": str(Path(source).expanduser().resolve()),
                "output_path": str(Path(output).expanduser().resolve()),
-               "quality": quality, "colors": colors, "overwrite": overwrite}
+               "quality": quality, "colors": colors, "overwrite": overwrite,
+               "profile": profile, "color_report": color_report}
     # pythonw é usado na interface Windows; o worker precisa de stdin/stdout.
     executable = Path(sys.executable)
     if executable.name.lower() == "pythonw.exe":

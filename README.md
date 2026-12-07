@@ -191,7 +191,7 @@ Esse inicializador usa o Python da `.venv`; não é necessário repetir a instal
 
 Ao abrir o aplicativo, clique em **Selecionar arquivos PNG…** e escolha um ou vários arquivos. Depois, informe a pasta de saída ou deixe esse campo vazio para salvar cada SVG ao lado do respectivo PNG.
 
-Escolha a qualidade e o máximo de cores. Para começar com logotipos semelhantes aos usados na validação, mantenha **qualidade alta** e **8 cores**. Clique em **Converter arquivos** e acompanhe o andamento pela barra de progresso e pelo registro de resultados.
+Escolha a qualidade, o perfil de fidelidade, o máximo de cores e, se fizer sentido, um preset. Para começar com logotipos semelhantes aos usados na validação, use o preset **logo-limpo** ou mantenha **qualidade alta** e **8 cores**; use o perfil **fiel** quando quiser preservar mais detalhes, aceitando conversões mais lentas e SVGs maiores. Clique em **Converter arquivos** e acompanhe o andamento pela barra de progresso e pelo registro de resultados.
 
 | Controle | Comportamento |
 | --- | --- |
@@ -199,6 +199,8 @@ Escolha a qualidade e o máximo de cores. Para começar com logotipos semelhante
 | Pasta de saída | Recebe os SVGs; vazia significa usar a pasta de cada PNG |
 | Qualidade | Define a escala intermediária das máscaras |
 | Máximo de cores | Limita a paleta entre 1 e 32 cores |
+| Perfil de fidelidade | Controla preservação de cores pequenas e precisão do traçado: `limpo`, `equilibrado` ou `fiel` |
+| Preset | Opcional; `logo-limpo` ajusta qualidade, cores e perfil para logos limpos |
 | Sobrescrever SVGs existentes | Autoriza substituir um destino somente após validar a nova saída |
 | Registro de resultados | Mostra o destino, as formas, as cores e o tamanho, ou o erro de cada arquivo |
 
@@ -264,6 +266,39 @@ A saída será `C:\Imagens\logo.svg`. O PNG original permanece intacto.
 .\.venv\Scripts\python.exe converter_png_svg.py "C:\Imagens\logo.png" --sobrescrever
 ```
 
+### Usar um perfil de fidelidade
+
+```powershell
+.\.venv\Scripts\python.exe converter_png_svg.py "C:\Imagens\logo.png" --perfil fiel --cores 16
+```
+
+O perfil padrão é `limpo`, que preserva o comportamento anterior e gera SVGs mais simples. Use `equilibrado` para reduzir perdas moderadas de cor e contorno, ou `fiel` para preservar mais cores pequenas e usar traçado mais conservador, aceitando arquivos maiores e conversões mais lentas. Os perfis `equilibrado` e `fiel` aplicam uma suavização leve na máscara antes do traçado para reduzir microdefeitos e bordas visualmente serrilhadas; o perfil `limpo` mantém essa suavização desativada.
+
+### Usar o preset logo-limpo
+
+```powershell
+.\.venv\Scripts\python.exe converter_png_svg.py "C:\Imagens\logo.png" --preset logo-limpo
+```
+
+O preset `logo-limpo` é uma opção orientada ao resultado para logos e ícones: ele usa qualidade `alta`, `8` cores e perfil `equilibrado`, mesmo que outros valores técnicos sejam informados na mesma chamada. Os perfis continuam disponíveis para ajustes manuais finos.
+
+Toda conversão bem-sucedida também cria ou atualiza um JSON ao lado do SVG, por exemplo `logo.colors.json`, com a cor aplicada, quantidade de pixels de origem, quantidade de caminhos, região aproximada (`bbox`) e classificação como `dominant`, `minor` ou `transition`. Cores pequenas e estreitas podem receber `suggested_merge` e `reason`, indicando a cor dominante mais próxima por distância RGB. Nos perfis `equilibrado` e `fiel`, transições estreitas com área mínima podem receber `applied_merge`, sinalizando que o SVG usou a cor dominante sugerida para reduzir ruído de borda; detalhes muito pequenos continuam preservados como cor própria. Ao converter novamente com `--sobrescrever`, o relatório existente é substituído para acompanhar o SVG recém-gerado.
+
+Exemplo de item em `colors`:
+
+```json
+{
+  "fill": "#BB7354",
+  "source_pixels": 30,
+  "paths": 1,
+  "bbox": [71, 10, 71, 39],
+  "role": "transition",
+  "reason": "small narrow region matched to closest dominant color by RGB distance",
+  "suggested_merge": "#FF8A16",
+  "applied_merge": "#FF8A16"
+}
+```
+
 ### Converter todos os PNGs de uma pasta no PowerShell
 
 ```powershell
@@ -283,6 +318,9 @@ Esse exemplo considera os arquivos da pasta indicada, sem percorrer subpastas. P
 | `--saida` | Pasta da entrada | Pasta dos arquivos SVG |
 | `--qualidade` | `alta` | `rapida`, `equilibrada` ou `alta` |
 | `--cores` | `8` | Limite inteiro entre `1` e `32` |
+| `--perfil` | `limpo` | `limpo`, `equilibrado` ou `fiel`; controla preservação de cores e precisão do traçado |
+| `--preset` | Nenhum | `logo-limpo`; ajusta qualidade, cores e perfil para logos limpos |
+| `--relatorio-cores` | Automático | Mantido por compatibilidade; o `.colors.json` já é gerado em toda conversão bem-sucedida |
 | `--sobrescrever` | Desativado | Autoriza substituir os SVGs existentes |
 | `--timeout` | `240` | Tempo limite positivo por arquivo, em segundos |
 | `--help` ou `-h` | — | Mostra a ajuda e encerra |
@@ -350,6 +388,7 @@ Os temporários são normalmente removidos ao terminar a tentativa. Uma interrup
 | `instalar_windows.bat` | Criação da `.venv` e instalação no Windows |
 | `iniciar_windows.bat` | Abertura da interface com o Python do ambiente |
 | `VALIDACAO.md` | Registro técnico da validação inicial |
+| `PLANO_FIDELIDADE_VETORIAL.md` | Roadmap para reduzir ruído de borda, melhorar suavização e evoluir a qualidade vetorial |
 | `README.md` | Requisitos, instalação, uso e operação |
 
 Mantenha a pasta `.venv` específica de cada computador. Para mover o projeto para outra máquina, copie o código e recrie o ambiente usando a instalação.
@@ -386,7 +425,7 @@ Na pasta do projeto, execute:
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-A validação inicial aprovou **15 testes automatizados**, cobrindo entradas inválidas, PNG animado, transparência, limites de pixels, cores, SVG vetorial, caminhos com acentos, timeout, sobrescrita e preservação do arquivo anterior.
+A validação atual aprovou **60 testes automatizados**, cobrindo entradas inválidas, PNG animado, transparência, limites de pixels, cores, SVG vetorial, caminhos com acentos, timeout, sobrescrita, preservação do arquivo anterior, perfis de fidelidade, suavização de máscara por perfil, merge controlado de transições, preset `logo-limpo` na CLI e na interface gráfica, relatório de cores versionado, limites do relatório visual, modo vetorial do relatório opcional, caminho explícito para `.colors.json`, thresholds por perfil, classificação textual de qualidade e baseline automatizado de qualidade vetorial.
 
 Também foram convertidos quatro logotipos de referência. Cada saída apresentou **28 caminhos vetoriais, duas cores e nenhum PNG embutido**, mantendo as dimensões originais. As saídas foram renderizadas e inspecionadas visualmente; o registro detalhado está em [VALIDACAO.md](VALIDACAO.md).
 
@@ -457,7 +496,7 @@ Esse último comando deve abrir a janela de demonstração do Tkinter.
 | Tkinter | Incluído na distribuição Python com Tcl/Tk | Interface gráfica |
 | Biblioteca padrão Python | Incluída no Python | CLI, processos, XML, temporários e testes |
 
-As versões fixadas reproduzem o conjunto usado na implementação. Atualizações de dependências devem ser acompanhadas da execução dos testes e de uma comparação visual com imagens de referência. CairoSVG foi usado na inspeção das saídas durante a validação; não é uma dependência de execução do aplicativo.
+As versões fixadas reproduzem o conjunto usado na implementação. Atualizações de dependências devem ser acompanhadas da execução dos testes e de uma comparação visual com imagens de referência. CairoSVG foi usado na inspeção das saídas durante a validação; não é uma dependência de execução do aplicativo. O script opcional `scripts/fidelity_report.py` também usa CairoSVG apenas quando você quiser renderizar um SVG de volta para PNG e medir diferenças visuais simples. Para usar esse relatório como verificação automatizada, informe limites como `--max-changed-percent 1.0` e `--max-mean-abs-rgba 4.0`; o script retorna código 1 quando algum limite é ultrapassado. Para checar apenas a qualidade vetorial, sem renderizar o SVG, use `python scripts/fidelity_report.py --vector logo.svg --perfil limpo --json`; nesse modo, os thresholds do perfil são aplicados às métricas de paths, cores, bytes, transições e micro-regiões. Quando o relatório de cores não estiver ao lado do SVG, informe `--color-report caminho\logo.colors.json`.
 
 Referências oficiais:
 
